@@ -13,7 +13,7 @@ class EmacsPlusAT32 < EmacsBase
   # so a proper bottle block is the only pour channel available.
   bottle do
     root_url "https://github.com/ryankask/homebrew-emacs-plus/releases/download/emacs-plus-32-nightly"
-    sha256 cellar: :any_skip_relocation, arm64_tahoe: "9c110ada93de1a39cbbf2a8684f7584015865c0440dc52d36ade40d04301157f"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "3faa60439aed567887dfea0b43eb0870716b2e21fd56ba1a2e1d2c23b9fc495c"
   end
   #
   # Options
