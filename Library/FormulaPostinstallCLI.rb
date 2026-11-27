@@ -11,7 +11,7 @@
 #
 # Usage:
 #   formula-postinstall --prefix PATH [--opt-prefix PATH] [--version MAJOR]
-#                       [--install-info] [--apply-icon] [--link-native-lisp]
+#                       [--install-info] [--apply-icon] [--link-native-lisp] [--link-macos-sdk]
 
 require_relative 'FormulaPostinstall'
 
@@ -28,6 +28,7 @@ module FormulaPostinstallCLI
     '--install-info'     => :install_info,
     '--apply-icon'       => :apply_icon,
     '--link-native-lisp' => :link_native_lisp,
+    '--link-macos-sdk'   => :link_macos_sdk,
   }.freeze
 
   USAGE = "Usage: formula-postinstall --prefix PATH [--opt-prefix PATH] [--version MAJOR] " \

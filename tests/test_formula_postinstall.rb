@@ -134,6 +134,43 @@ class TestFormulaPostinstall < Minitest::Test
     refute File.exist?(File.join(@emacs_app, 'Contents/native-lisp'))
   end
 
+  def test_records_the_selected_sdk_once_per_postinstall_and_refreshes_the_link
+    skip "macOS SDK setup" unless RUBY_PLATFORM.include?('darwin')
+    data = File.join(@prefix, 'share/emacs/31.1/etc')
+    sdks = File.join(@tmpdir, 'Developer Tools', 'SDKs')
+    sdk = File.join(sdks, 'MacOSX27.2.sdk')
+    default_sdk = File.join(sdks, 'MacOSX.sdk')
+    other_sdk = File.join(sdks, 'MacOSX26.sdk')
+    FileUtils.mkdir_p([data, sdk, other_sdk])
+    File.symlink(sdk, default_sdk)
+    link = File.join(data, 'emacs-plus-macos-sdk')
+
+    [[sdk, default_sdk], [other_sdk, other_sdk]].each do |selected, expected|
+      lookup = Minitest::Mock.new.expect(:call, selected)
+      FormulaPostinstall.stub(:selected_macos_sdk, -> { lookup.call }) do
+        run_postinstall(link_macos_sdk: true)
+      end
+      lookup.verify
+      assert_equal expected, File.readlink(link)
+    end
+  end
+
+  def test_failed_sdk_lookup_preserves_a_previous_link_and_still_signs_the_apps
+    skip "macOS SDK setup" unless RUBY_PLATFORM.include?('darwin')
+    data = File.join(@prefix, 'share/emacs/31.1/etc')
+    FileUtils.mkdir_p(data)
+    link = File.join(data, 'emacs-plus-macos-sdk')
+    File.symlink(@tmpdir, link)
+    make_apps
+
+    FormulaPostinstall.stub(:selected_macos_sdk, nil) do
+      _out, err = capture_io { run_postinstall(link_macos_sdk: true) }
+      assert_match(/macOS SDK/, err)
+    end
+    assert_equal @tmpdir, File.readlink(link)
+    assert_equal 2, commands_for('/usr/bin/codesign').size
+  end
+
   # ===========================================
   # Icon application
   # ===========================================

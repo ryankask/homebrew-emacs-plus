@@ -12,17 +12,19 @@
 # 2. The Emacs.app/Contents/native-lisp link (Emacs 28 and 29 with native-comp)
 # 3. Re-applying the custom icon from build.yml (Emacs 30 and later)
 # 4. Re-signing Emacs.app and Emacs Client.app (issue #742)
+# 5. Recording the host macOS SDK for Emacs 32 native compilation
 #
-# Which of 1-3 run is up to the formula: older formulas never re-applied
-# icons after install and newer ones have no native-lisp link, so the flags
-# keep each formula doing exactly what its post_install did. Re-signing
-# always runs for the bundles that exist.
+# Each formula enables the steps it needs. Existing app bundles are
+# always re-signed.
 #
 # ctx provides system_command(cmd, args:); the formulas run this module
 # through scripts/formula-postinstall, which supplies a shell-backed one that
 # raises CommandError on failure, the way Formula#system used to.
 
 require 'fileutils'
+require 'open3'
+require 'tmpdir'
+require_relative 'BuildConfig'
 require_relative 'IconApplier'
 
 module FormulaPostinstall
@@ -30,7 +32,7 @@ module FormulaPostinstall
 
   class << self
     def run(ctx, prefix:, version: nil, opt_prefix: nil,
-            install_info: false, apply_icon: false, link_native_lisp: false)
+            install_info: false, apply_icon: false, link_native_lisp: false, link_macos_sdk: false)
       prefix = prefix.to_s
       emacs_app = File.join(prefix, 'Emacs.app')
       client_app = File.join(prefix, 'Emacs Client.app')
@@ -41,9 +43,41 @@ module FormulaPostinstall
 
       resign(ctx, emacs_app, 'Emacs.app') if File.exist?(emacs_app)
       resign(ctx, client_app, 'Emacs Client.app') if File.exist?(client_app)
+      record_macos_sdk(prefix) if link_macos_sdk && RUBY_PLATFORM.include?('darwin')
     end
 
     private
+
+    def selected_macos_sdk
+      path, status = Open3.capture2({ 'SDKROOT' => nil }, '/usr/bin/xcrun', '--sdk', 'macosx',
+                                    '--show-sdk-path', err: File::NULL)
+      path.chomp if status.success?
+    rescue Errno::ENOENT, Errno::EACCES
+      nil
+    end
+
+    def record_macos_sdk(prefix)
+      sdk = selected_macos_sdk
+      unless sdk&.start_with?('/') && File.directory?(sdk)
+        warn "Warning: could not determine the macOS SDK for native compilation."
+        return
+      end
+
+      # Follow in-place Xcode updates when its unversioned SDK selects the same files.
+      default_sdk = File.join(File.dirname(sdk), 'MacOSX.sdk')
+      sdk = default_sdk if File.identical?(sdk, default_sdk)
+
+      data_dirs = Dir.glob(File.join(prefix, 'share/emacs/[0-9]*/etc/'))
+      raise CommandError, "Missing Emacs data directory in #{prefix}" if data_dirs.empty?
+
+      data_dirs.each do |dir|
+        Dir.mktmpdir('.emacs-plus-sdk-', dir) do |stage|
+          link = File.join(stage, BuildConfig::MACOS_SDK_LINK)
+          File.symlink(sdk, link)
+          File.rename(link, File.join(dir, BuildConfig::MACOS_SDK_LINK))
+        end
+      end
+    end
 
     def register_info_files(ctx, info_dir)
       return unless File.directory?(info_dir)

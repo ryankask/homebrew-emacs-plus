@@ -77,9 +77,13 @@ jobs:
       - name: Test installation
         run: $(brew --prefix)/bin/emacs --batch --eval='(print (+ 2 2))'
 
-      - name: Test portable PATH injection
+      - name: Test bottle startup configuration
         run: |
-          EMACS="$(brew --prefix)/bin/emacs" ruby tests/test_formula_path.rb
+          export EMACS="$(brew --prefix)/bin/emacs"
+          ruby tests/test_formula_path.rb
+          ruby tests/test_build_config.rb --name /site_init_el/
+          ruby tests/test_formula_postinstall.rb
+          ruby tests/test_formula_postinstall_cli.rb
           ruby tests/test_bottle_sources.rb
 
       # Emacs bakes its build-time PATH into the binary .pdmp dump file.
@@ -113,9 +117,6 @@ jobs:
             abort "error: no pdmp contained '#{needle}'" unless scrubbed
           RUBY
 
-      - name: Re-test installation after scrub
-        run: $(brew --prefix)/bin/emacs --batch --eval='(print (+ 2 2))'
-
       # The .pdmp dump file bakes in the build-time PATH, which includes
       # Homebrew's shim dir under /opt/homebrew/Library — unrelocatable by
       # design. Skip relocation: runner and target machines both use
@@ -126,6 +127,22 @@ jobs:
           brew bottle --json --no-rebuild --skip-relocation ryankask/emacs-plus/emacs-plus@32
           echo "BOTTLE_TAG=$(jq -r '.[].bottle.tags | keys[0]' ./emacs-plus@32--*.json)" >> "$GITHUB_ENV"
           echo "BOTTLE_SHA256=$(jq -r '.[].bottle.tags[].sha256' ./emacs-plus@32--*.json)" >> "$GITHUB_ENV"
+
+      # --build-bottle skips post_install. Exercise it after packaging so the
+      # runner's SDK stays out of the archive distributed to other Macs.
+      - name: Test post-install SDK and native compilation
+        run: |
+          brew postinstall ryankask/emacs-plus/emacs-plus@32
+          env -u SDKROOT "$(brew --prefix)/bin/emacs" -Q --batch --eval '
+            (progn
+              (require (quote comp))
+              (let ((sdk (expand-file-name "emacs-plus-macos-sdk" data-directory)))
+                (unless (and (file-directory-p sdk)
+                             (member (concat "-isysroot" sdk) native-comp-driver-options))
+                  (error "Missing post-install SDK for native compilation")))
+              (let ((fn (native-compile (lambda (n) (1+ n)))))
+                (unless (and (native-comp-function-p fn) (= (funcall fn 41) 42))
+                  (error "Native compilation smoke test failed"))))'
 
       # Also upload as a run artifact so a build can be tested from the
       # Actions page without waiting on release mechanics.

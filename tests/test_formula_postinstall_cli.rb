@@ -21,6 +21,7 @@ class TestFormulaPostinstallCLI < Minitest::Test
     '--install-info',
     '--apply-icon',
     '--link-native-lisp',
+    '--link-macos-sdk',
   ].freeze
 
   def capture
@@ -46,6 +47,7 @@ class TestFormulaPostinstallCLI < Minitest::Test
     assert options[:install_info]
     assert options[:apply_icon]
     assert options[:link_native_lisp]
+    assert options[:link_macos_sdk]
   end
 
   def test_parse_defaults_flags_to_false
@@ -54,6 +56,7 @@ class TestFormulaPostinstallCLI < Minitest::Test
     refute options[:install_info]
     refute options[:apply_icon]
     refute options[:link_native_lisp]
+    refute options[:link_macos_sdk]
   end
 
   def test_parse_rejects_missing_prefix
@@ -139,7 +142,8 @@ class TestFormulaPostinstallCLI < Minitest::Test
                    version: '31',
                    install_info: true,
                    apply_icon: true,
-                   link_native_lisp: true }, kwargs)
+                   link_native_lisp: true,
+                   link_macos_sdk: true }, kwargs)
   end
 
   def test_run_reports_usage_errors_with_status_2

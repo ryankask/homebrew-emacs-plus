@@ -8,6 +8,8 @@ require 'json'
 require 'etc'
 
 module BuildConfig
+  MACOS_SDK_LINK = "emacs-plus-macos-sdk"
+
   # Custom error for configuration problems with helpful messages
   class ConfigurationError < StandardError; end
 
@@ -117,9 +119,8 @@ module BuildConfig
     # found"). Driver options are passed only to libgccjit, so unlike
     # setenv they do not leak into child processes of Emacs (issue #939).
     #
-    # The gcc paths are resolved when comp.el loads, which happens only in
-    # processes that compile something, so startup does not pay for the
-    # gcc call and the paths survive gcc version bumps without a rebuild.
+    # Resolve gcc paths when comp.el loads. post_install records the SDK in
+    # the installed Emacs data directory on the Mac that poured the bottle.
     # Native compilation passes the parent's driver options to the Emacs
     # processes it spawns, and those load comp.el themselves too.
     def site_init_el(prefix)
@@ -138,6 +139,16 @@ module BuildConfig
         ;; comp.el loads, that is only when something gets compiled.
         (with-eval-after-load 'comp
           (when (native-comp-available-p)
+            ;; Use the host SDK recorded by post_install. libgccjit's default
+            ;; may still point at a removed Command Line Tools SDK.
+            (let ((sdk (expand-file-name "#{MACOS_SDK_LINK}" data-directory)))
+              (when (and (eq system-type 'darwin) (file-directory-p sdk)
+                         (string-empty-p (or (getenv "SDKROOT") ""))
+                         (not (seq-some (lambda (flag)
+                                          (or (string-prefix-p "-isysroot" flag)
+                                              (string-prefix-p "--sysroot" flag)))
+                                        native-comp-driver-options)))
+                (add-to-list 'native-comp-driver-options (concat "-isysroot" sdk) t)))
             (let* ((gcc (car (last (sort (file-expand-wildcards
                                           "#{prefix}/opt/gcc/bin/gcc-[0-9]*")
                                          #'string-version-lessp))))

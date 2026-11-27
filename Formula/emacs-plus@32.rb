@@ -259,7 +259,7 @@ class EmacsPlusAT32 < EmacsBase
     install_postinstall_launcher
   end
 
-  # Post-install setup: info manuals, custom icon from build.yml and re-signing.
+  # Post-install setup: host SDK, info manuals, custom icon and re-signing.
   # post_install_steps only takes literal steps, so the Ruby in Library/ runs
   # through scripts/formula-postinstall as a `run` step, via the launcher
   # `install` left in libexec (it knows where the tap checkout is).
@@ -267,7 +267,7 @@ class EmacsPlusAT32 < EmacsBase
     run "emacs-plus-postinstall",
         base:         :libexec,
         args:         ["--prefix", "{{prefix}}", "--version", "{{version.major}}",
-                       "--install-info", "--apply-icon"],
+                       "--install-info", "--apply-icon", "--link-macos-sdk"],
         print_stdout: true
   end
 

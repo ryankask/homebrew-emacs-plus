@@ -9,6 +9,7 @@
 # instead of cryptic Ruby errors like "undefined method 'key?' for an instance of String"
 
 require 'minitest/autorun'
+require 'open3'
 require 'tempfile'
 require 'tmpdir'
 require 'fileutils'
@@ -917,15 +918,13 @@ class TestBuildConfig < Minitest::Test
     # library dirs are expected. They are compared against what comp.el
     # sets up without the file, since an emacs-plus Emacs already has its
     # own site-init.el in the dump
-    emacs = ENV.fetch("EMACS", "emacs")
-    probe = IO.popen([emacs, "--batch", "-Q", "--eval", "(princ (native-comp-available-p))"],
-                     err: File::NULL, &:read) rescue nil
-    skip "no Emacs with native compilation" unless probe == "t"
-
+    emacs = native_comp_emacs
     baseline_script = '(progn (require \'comp) (princ (format "%S" native-comp-driver-options)))'
-    baseline = IO.popen([emacs, "--batch", "-Q", "--eval", baseline_script], err: File::NULL, &:read)
 
     Dir.mktmpdir do |dir|
+      # Keep the SDK fixed while comparing the GCC library paths.
+      env = { "SDKROOT" => dir }
+      baseline = IO.popen(env, [emacs, "--batch", "-Q", "--eval", baseline_script], err: File::NULL, &:read)
       site_init = File.join(dir, "site-init.el")
       File.write(site_init, BuildConfig.site_init_el(dir))
       script = <<~ELISP
@@ -935,7 +934,7 @@ class TestBuildConfig < Minitest::Test
           (require 'comp)
           (princ (format "%S\\n" native-comp-driver-options)))
       ELISP
-      out = IO.popen([emacs, "--batch", "-Q", "--eval", script], err: File::NULL, &:read)
+      out = IO.popen(env, [emacs, "--batch", "-Q", "--eval", script], err: File::NULL, &:read)
       unbound, options = out.lines.map(&:strip)
 
       assert_equal "nil", unbound, "nothing should be set before comp.el loads"
@@ -943,6 +942,42 @@ class TestBuildConfig < Minitest::Test
                    %W[-L#{dir}/lib/gcc/current
                       -L#{dir}/opt/libgccjit/lib/gcc/current -L#{dir}/lib],
                    options.scan(/"([^"]*)"/).flatten
+    end
+  end
+
+  def test_site_init_el_uses_the_installed_sdk_link_unless_one_is_explicit
+    skip "requires macOS" unless RUBY_PLATFORM.include?("darwin")
+    emacs = native_comp_emacs
+
+    Dir.mktmpdir do |dir|
+      data_dir = File.join(dir, "etc")
+      sdk = File.join(dir, "MacOSX.sdk")
+      FileUtils.mkdir_p([data_dir, sdk])
+      link = File.join(data_dir, "emacs-plus-macos-sdk")
+      File.symlink(sdk, link)
+      site_init = File.join(dir, "site-init.el")
+      File.write(site_init, BuildConfig.site_init_el(dir))
+      [
+        [data_dir, nil, [], ["-isysroot#{link}"]],
+        [dir, nil, [], []],
+        [data_dir, sdk, [], []],
+        [data_dir, nil, ["-isysroot", "/custom SDK"], ["-isysroot", "/custom SDK"]],
+        [data_dir, nil, ["--sysroot=/custom SDK"], ["--sysroot=/custom SDK"]],
+      ].each do |data, sdkroot, supplied, expected|
+        script = <<~ELISP
+          (progn
+            (require 'comp)
+            (let ((native-comp-driver-options '(#{supplied.map(&:inspect).join(" ")}))
+                  (data-directory #{data.inspect}))
+              (load #{site_init.inspect} nil t)
+              (dolist (flag native-comp-driver-options)
+                (unless (string-prefix-p "-L" flag) (princ (concat flag "\\n"))))))
+        ELISP
+        env = { "SDKROOT" => sdkroot, "DEVELOPER_DIR" => File.join(dir, "missing-Xcode") }
+        out, err, status = Open3.capture3(env, emacs, "-Q", "--batch", "--eval", script)
+        assert status.success?, err
+        assert_equal expected, out.lines.map(&:chomp)
+      end
     end
   end
 
@@ -984,6 +1019,15 @@ class TestBuildConfig < Minitest::Test
   end
 
   private
+
+  def native_comp_emacs
+    emacs = ENV.fetch("EMACS", "emacs")
+    out, _, status = Open3.capture3(emacs, "-Q", "--batch", "--eval", "(princ (native-comp-available-p))")
+    skip "no Emacs with native compilation" unless status.success? && out == "t"
+    emacs
+  rescue Errno::ENOENT
+    skip "no Emacs executable"
+  end
 
   # Yields an Emacs.app with an Info.plist; each command runs after the
   # LSEnvironment dict was added.
