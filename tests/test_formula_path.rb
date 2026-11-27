@@ -39,7 +39,7 @@ class TestBottleInjectedPath < Minitest::Test
 
     scheduled = injected_path('')
     assert_equal default, scheduled
-    assert_equal '~/.config/herd-lite/bin', scheduled.split(':').first
+    assert_equal '~/.local/share/mise/shims', scheduled.split(':').first
     assert_includes scheduled.split(':'), '~/.orbstack/bin'
     refute_includes scheduled, '/Users/'
   end
