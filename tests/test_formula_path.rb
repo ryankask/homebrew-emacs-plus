@@ -44,6 +44,15 @@ class TestBottleInjectedPath < Minitest::Test
     refute_includes scheduled, '/Users/'
   end
 
+  def test_default_path_puts_gnu_coreutils_before_system_dirs
+    entries = injected_path('').split(':')
+    gnubin = entries.index('/opt/homebrew/opt/coreutils/libexec/gnubin')
+    refute_nil gnubin
+    %w[/bin /usr/bin].each do |dir|
+      assert_operator gnubin, :<, entries.index(dir), "#{dir} shadows GNU coreutils such as ls"
+    end
+  end
+
   def test_manual_override_keeps_home_entries_unexpanded
     assert_equal '~/tools:/custom/bin', injected_path('~/tools:/custom/bin')
   end

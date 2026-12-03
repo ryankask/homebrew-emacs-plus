@@ -6,7 +6,7 @@ on:
       inject_path:
         description: "PATH to bake into the bottle; ~/ entries resolve when Emacs starts"
         required: false
-        default: "~/.local/share/mise/shims:~/.local/bin:/bin:~/.cargo/bin:/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Applications/kitty.app/Contents/MacOS:~/.orbstack/bin"
+        default: "~/.local/share/mise/shims:~/.local/bin:~/.cargo/bin:/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Applications/kitty.app/Contents/MacOS:~/.orbstack/bin"
   schedule:
     - cron: "0 3 * * *"
 
@@ -66,7 +66,7 @@ jobs:
         env:
           INJECT_PATH: ${{ inputs.inject_path }}
         run: |
-          : "${INJECT_PATH:=~/.local/share/mise/shims:~/.local/bin:/bin:~/.cargo/bin:/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Applications/kitty.app/Contents/MacOS:~/.orbstack/bin}"
+          : "${INJECT_PATH:=~/.local/share/mise/shims:~/.local/bin:~/.cargo/bin:/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Applications/kitty.app/Contents/MacOS:~/.orbstack/bin}"
           echo "HOMEBREW_EMACS_PLUS_INJECT_PATH=$INJECT_PATH" >> "$GITHUB_ENV"
 
       - name: Build emacs-plus@32
